@@ -22,6 +22,9 @@ struct inode {
   short minor;
   short nlink;
   uint size;
+  uint uid;    // owner user ID
+  uint gid;    // owner group ID
+  uint mode;   // permission bits
   uint addrs[NDIRECT+1];
 };
 

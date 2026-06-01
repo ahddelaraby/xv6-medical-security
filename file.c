@@ -9,6 +9,8 @@
 #include "spinlock.h"
 #include "sleeplock.h"
 #include "file.h"
+#include "mmu.h"
+#include "proc.h"
 
 struct devsw devsw[NDEV];
 struct {
@@ -96,6 +98,17 @@ filestat(struct file *f, struct stat *st)
 int
 fileread(struct file *f, char *addr, int n)
 {
+// === MEDICAL SECURITY: read permission check ===
+  if(f->type == FD_INODE && f->ip->mode != 0) {
+    struct proc *p = myproc();
+    if(!PERM_READ(f->ip->mode, p->uid, f->ip->uid)) {
+      cprintf("[DENIED] READ: uid=%d blocked on file uid=%d mode=%o\n",
+              p->uid, f->ip->uid, f->ip->mode);
+      audit_log(p->pid, p->uid, 0, AUDIT_PERM_DENIED);
+      return -1;
+    }
+  }
+  // === END SECURITY CHECK ===
   int r;
 
   if(f->readable == 0)
@@ -117,6 +130,17 @@ fileread(struct file *f, char *addr, int n)
 int
 filewrite(struct file *f, char *addr, int n)
 {
+// === MEDICAL SECURITY: write permission check ===
+  if(f->type == FD_INODE && f->ip->mode != 0) {
+    struct proc *p = myproc();
+    if(!PERM_WRITE(f->ip->mode, p->uid, f->ip->uid)) {
+      cprintf("[DENIED] WRITE: uid=%d blocked on file uid=%d mode=%o\n",
+              p->uid, f->ip->uid, f->ip->mode);
+      audit_log(p->pid, p->uid, 0, AUDIT_PERM_DENIED);
+      return -1;
+    }
+  }
+  // === END SECURITY CHECK ===
   int r;
 
   if(f->writable == 0)

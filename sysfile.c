@@ -3,7 +3,6 @@
 // Mostly argument checking, since we don't trust
 // user code, and calls into file.c and fs.c.
 //
-
 #include "types.h"
 #include "defs.h"
 #include "param.h"
@@ -23,7 +22,6 @@ argfd(int n, int *pfd, struct file **pf)
 {
   int fd;
   struct file *f;
-
   if(argint(n, &fd) < 0)
     return -1;
   if(fd < 0 || fd >= NOFILE || (f=myproc()->ofile[fd]) == 0)
@@ -42,7 +40,6 @@ fdalloc(struct file *f)
 {
   int fd;
   struct proc *curproc = myproc();
-
   for(fd = 0; fd < NOFILE; fd++){
     if(curproc->ofile[fd] == 0){
       curproc->ofile[fd] = f;
@@ -57,7 +54,6 @@ sys_dup(void)
 {
   struct file *f;
   int fd;
-
   if(argfd(0, 0, &f) < 0)
     return -1;
   if((fd=fdalloc(f)) < 0)
@@ -72,7 +68,6 @@ sys_read(void)
   struct file *f;
   int n;
   char *p;
-
   if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
     return -1;
   return fileread(f, p, n);
@@ -84,7 +79,6 @@ sys_write(void)
   struct file *f;
   int n;
   char *p;
-
   if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
     return -1;
   return filewrite(f, p, n);
@@ -95,7 +89,6 @@ sys_close(void)
 {
   int fd;
   struct file *f;
-
   if(argfd(0, &fd, &f) < 0)
     return -1;
   myproc()->ofile[fd] = 0;
@@ -108,7 +101,6 @@ sys_fstat(void)
 {
   struct file *f;
   struct stat *st;
-
   if(argfd(0, 0, &f) < 0 || argptr(1, (void*)&st, sizeof(*st)) < 0)
     return -1;
   return filestat(f, st);
@@ -120,27 +112,22 @@ sys_link(void)
 {
   char name[DIRSIZ], *new, *old;
   struct inode *dp, *ip;
-
   if(argstr(0, &old) < 0 || argstr(1, &new) < 0)
     return -1;
-
   begin_op();
   if((ip = namei(old)) == 0){
     end_op();
     return -1;
   }
-
   ilock(ip);
   if(ip->type == T_DIR){
     iunlockput(ip);
     end_op();
     return -1;
   }
-
   ip->nlink++;
   iupdate(ip);
   iunlock(ip);
-
   if((dp = nameiparent(new, name)) == 0)
     goto bad;
   ilock(dp);
@@ -150,11 +137,8 @@ sys_link(void)
   }
   iunlockput(dp);
   iput(ip);
-
   end_op();
-
   return 0;
-
 bad:
   ilock(ip);
   ip->nlink--;
@@ -170,7 +154,6 @@ isdirempty(struct inode *dp)
 {
   int off;
   struct dirent de;
-
   for(off=2*sizeof(de); off<dp->size; off+=sizeof(de)){
     if(readi(dp, (char*)&de, off, sizeof(de)) != sizeof(de))
       panic("isdirempty: readi");
@@ -180,7 +163,6 @@ isdirempty(struct inode *dp)
   return 1;
 }
 
-//PAGEBREAK!
 int
 sys_unlink(void)
 {
@@ -188,33 +170,25 @@ sys_unlink(void)
   struct dirent de;
   char name[DIRSIZ], *path;
   uint off;
-
   if(argstr(0, &path) < 0)
     return -1;
-
   begin_op();
   if((dp = nameiparent(path, name)) == 0){
     end_op();
     return -1;
   }
-
   ilock(dp);
-
-  // Cannot unlink "." or "..".
   if(namecmp(name, ".") == 0 || namecmp(name, "..") == 0)
     goto bad;
-
   if((ip = dirlookup(dp, name, &off)) == 0)
     goto bad;
   ilock(ip);
-
   if(ip->nlink < 1)
     panic("unlink: nlink < 1");
   if(ip->type == T_DIR && !isdirempty(ip)){
     iunlockput(ip);
     goto bad;
   }
-
   memset(&de, 0, sizeof(de));
   if(writei(dp, (char*)&de, off, sizeof(de)) != sizeof(de))
     panic("unlink: writei");
@@ -223,15 +197,11 @@ sys_unlink(void)
     iupdate(dp);
   }
   iunlockput(dp);
-
   ip->nlink--;
   iupdate(ip);
   iunlockput(ip);
-
   end_op();
-
   return 0;
-
 bad:
   iunlockput(dp);
   end_op();
@@ -243,11 +213,9 @@ create(char *path, short type, short major, short minor)
 {
   struct inode *ip, *dp;
   char name[DIRSIZ];
-
   if((dp = nameiparent(path, name)) == 0)
     return 0;
   ilock(dp);
-
   if((ip = dirlookup(dp, name, 0)) != 0){
     iunlockput(dp);
     ilock(ip);
@@ -256,29 +224,22 @@ create(char *path, short type, short major, short minor)
     iunlockput(ip);
     return 0;
   }
-
   if((ip = ialloc(dp->dev, type)) == 0)
     panic("create: ialloc");
-
   ilock(ip);
   ip->major = major;
   ip->minor = minor;
   ip->nlink = 1;
   iupdate(ip);
-
-  if(type == T_DIR){  // Create . and .. entries.
-    dp->nlink++;  // for ".."
+  if(type == T_DIR){
+    dp->nlink++;
     iupdate(dp);
-    // No ip->nlink++ for ".": avoid cyclic ref count.
     if(dirlink(ip, ".", ip->inum) < 0 || dirlink(ip, "..", dp->inum) < 0)
       panic("create dots");
   }
-
   if(dirlink(dp, name, ip->inum) < 0)
     panic("create: dirlink");
-
   iunlockput(dp);
-
   return ip;
 }
 
@@ -314,6 +275,37 @@ sys_open(void)
     }
   }
 
+  // === MEDICAL SECURITY: check permissions BEFORE allocating fd ===
+  // We check here while inode is still locked so no fd is wasted
+  if(ip->mode != 0) {
+    struct proc *p = myproc();
+    int need_write = (omode & O_WRONLY) || (omode & O_RDWR);
+    int need_read  = !(omode & O_WRONLY);
+
+    // Check write permission
+    if(need_write && !PERM_WRITE(ip->mode, p->uid, ip->uid)) {
+      cprintf("[DENIED] OPEN(W): uid=%d on file uid=%d mode=%d\n",
+              p->uid, ip->uid, ip->mode);
+      // Log denial to audit ring buffer
+      audit_log(p->pid, p->uid, 0, AUDIT_PERM_DENIED);
+      iunlockput(ip);
+      end_op();
+      return -1;
+    }
+
+    // Check read permission
+    if(need_read && !PERM_READ(ip->mode, p->uid, ip->uid)) {
+      cprintf("[DENIED] OPEN(R): uid=%d on file uid=%d mode=%d\n",
+              p->uid, ip->uid, ip->mode);
+      // Log denial to audit ring buffer
+      audit_log(p->pid, p->uid, 0, AUDIT_PERM_DENIED);
+      iunlockput(ip);
+      end_op();
+      return -1;
+    }
+  }
+  // === END SECURITY CHECK ===
+
   if((f = filealloc()) == 0 || (fd = fdalloc(f)) < 0){
     if(f)
       fileclose(f);
@@ -321,6 +313,7 @@ sys_open(void)
     end_op();
     return -1;
   }
+
   iunlock(ip);
   end_op();
 
@@ -329,6 +322,7 @@ sys_open(void)
   f->off = 0;
   f->readable = !(omode & O_WRONLY);
   f->writable = (omode & O_WRONLY) || (omode & O_RDWR);
+
   return fd;
 }
 
@@ -337,7 +331,6 @@ sys_mkdir(void)
 {
   char *path;
   struct inode *ip;
-
   begin_op();
   if(argstr(0, &path) < 0 || (ip = create(path, T_DIR, 0, 0)) == 0){
     end_op();
@@ -354,7 +347,6 @@ sys_mknod(void)
   struct inode *ip;
   char *path;
   int major, minor;
-
   begin_op();
   if((argstr(0, &path)) < 0 ||
      argint(1, &major) < 0 ||
@@ -374,7 +366,6 @@ sys_chdir(void)
   char *path;
   struct inode *ip;
   struct proc *curproc = myproc();
-  
   begin_op();
   if(argstr(0, &path) < 0 || (ip = namei(path)) == 0){
     end_op();
@@ -399,7 +390,6 @@ sys_exec(void)
   char *path, *argv[MAXARG];
   int i;
   uint uargv, uarg;
-
   if(argstr(0, &path) < 0 || argint(1, (int*)&uargv) < 0){
     return -1;
   }
@@ -425,7 +415,6 @@ sys_pipe(void)
   int *fd;
   struct file *rf, *wf;
   int fd0, fd1;
-
   if(argptr(0, (void*)&fd, 2*sizeof(fd[0])) < 0)
     return -1;
   if(pipealloc(&rf, &wf) < 0)

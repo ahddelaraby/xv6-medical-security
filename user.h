@@ -23,6 +23,16 @@ int getpid(void);
 char* sbrk(int);
 int sleep(int);
 int uptime(void);
+// Medical security syscalls
+int useradd(char *name, char *password, int uid);
+int userdel(char *name);
+int passwd(char *name, char *newpass);
+int whoami(void);
+int audit_read(char *buf, int n);
+int chmod(char *path, int mode);
+int chown(char *path, int uid);
+int login(char *name, char *password);
+int set_uid(int uid);
 
 // ulib.c
 int stat(const char*, struct stat*);

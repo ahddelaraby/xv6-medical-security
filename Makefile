@@ -27,6 +27,10 @@ OBJS = \
 	uart.o\
 	vectors.o\
 	vm.o\
+	sysauth.o \
+	sysperm.o \
+	audit.o \
+	hash.o \
 
 # Cross-compiling (e.g., on Mac OS X)
 # TOOLPREFIX = i386-jos-elf
@@ -181,6 +185,19 @@ UPROGS=\
 	_usertests\
 	_wc\
 	_zombie\
+   	_cat\
+    	_echo\
+    	_sh\
+	_login\
+	_auditlog\
+	_test_perms\
+	_compliance_test\
+	_whoami\
+	_useradd\
+	_userdel\
+    _chmod\
+    _chown\
+    _passwd\
 
 fs.img: mkfs README $(UPROGS)
 	./mkfs fs.img README $(UPROGS)

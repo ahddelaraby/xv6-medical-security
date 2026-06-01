@@ -6,6 +6,10 @@
 #include "defs.h"
 #include "x86.h"
 #include "elf.h"
+#include "spinlock.h"
+#include "sleeplock.h"
+#include "fs.h"
+#include "file.h"
 
 int
 exec(char *path, char **argv)
@@ -27,6 +31,22 @@ exec(char *path, char **argv)
     return -1;
   }
   ilock(ip);
+// === MEDICAL SECURITY: exec permission check ===
+  // Prevents unauthorized users from executing protected programs
+  if(ip->mode != 0) {
+    struct proc *p = myproc();
+    // Check if caller has execute permission on this file
+    if(!PERM_EXEC(ip->mode, p->uid, ip->uid)) {
+      cprintf("[DENIED] EXEC: uid=%d blocked on file uid=%d\n",
+              p->uid, ip->uid);
+      // Log the denial to the audit ring buffer
+      audit_log(p->pid, p->uid, 0, AUDIT_PERM_DENIED);
+      iunlockput(ip);
+      end_op();
+      return -1;
+    }
+  }
+  // === END SECURITY CHECK ===
   pgdir = 0;
 
   // Check ELF header

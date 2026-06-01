@@ -209,6 +209,11 @@ fork(void)
   np->cwd = idup(curproc->cwd);
 
   safestrcpy(np->name, curproc->name, sizeof(curproc->name));
+  // === MEDICAL SECURITY: inherit uid/gid from parent process ===
+  np->uid = curproc->uid;
+  np->gid = curproc->gid;
+  np->authenticated = curproc->authenticated;
+  // ============================================================
 
   pid = np->pid;
 

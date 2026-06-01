@@ -32,6 +32,9 @@ struct dinode {
   short minor;          // Minor device number (T_DEV only)
   short nlink;          // Number of links to inode in file system
   uint size;            // Size of file (bytes)
+  uint uid;             // owner user ID
+  uint gid;             // owner group ID
+  uint mode;            // permission bits
   uint addrs[NDIRECT+1];   // Data block addresses
 };
 

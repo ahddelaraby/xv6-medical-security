@@ -1,3 +1,36 @@
+// === MEDICAL SECURITY: Unix-style permission check macros ===
+// Admin (uid=0) always passes all checks
+// Otherwise check Unix permission bits
+
+// Can caller READ this file?
+#define PERM_READ(mode, proc_uid, file_uid)   \
+    ((proc_uid) == 0 ||                        \
+     ((int)(proc_uid) == (int)(file_uid) && ((mode) & 0400)) || \
+     ((mode) & 0004))
+
+// Can caller WRITE this file?
+#define PERM_WRITE(mode, proc_uid, file_uid)  \
+    ((proc_uid) == 0 ||                        \
+     ((int)(proc_uid) == (int)(file_uid) && ((mode) & 0200)) || \
+     ((mode) & 0002))
+
+// Can caller EXECUTE this file?
+#define PERM_EXEC(mode, proc_uid, file_uid)   \
+    ((proc_uid) == 0 ||                        \
+     ((int)(proc_uid) == (int)(file_uid) && ((mode) & 0100)) || \
+     ((mode) & 0001))
+// ============================================================
+
+// === MEDICAL SECURITY: audit event type constants ===
+#define AUDIT_SYSCALL      1
+#define AUDIT_LOGIN_FAIL   2
+#define AUDIT_PERM_DENIED  3
+#define AUDIT_LOGIN_OK     4
+
+// audit.c function declarations
+void audit_init(void);
+void audit_log(int pid, int uid, uint eip, int event);
+// =====================================================
 struct buf;
 struct context;
 struct file;
